@@ -29,6 +29,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.DropdownMenu
@@ -79,6 +80,7 @@ internal fun AppProfileSheet(context: Context, onDismiss: () -> Unit) {
     var showUsageAccessPrompt by remember { mutableStateOf(false) }
     var showMonitoringConsent by rememberSaveable { mutableStateOf(false) }
     var query by rememberSaveable { mutableStateOf("") }
+    var assignedOnly by rememberSaveable { mutableStateOf(false) }
     var assignments by remember { mutableStateOf(manager.assignments()) }
     val apps by produceState<List<DolbyApp>?>(null, manager) {
         value = withContext(Dispatchers.IO) { manager.installedApps() }
@@ -95,7 +97,11 @@ internal fun AppProfileSheet(context: Context, onDismiss: () -> Unit) {
     }
     val profileNames = stringArrayResource(R.array.dolby_profile_entries)
     val profileValues = stringArrayResource(R.array.dolby_profile_values)
-    val filteredApps = apps.orEmpty().filter { it.label.contains(query, ignoreCase = true) }
+    val filteredApps = apps.orEmpty().filter { app ->
+        (!assignedOnly || app.packageName in assignments) &&
+            (app.label.contains(query, ignoreCase = true) ||
+                app.packageName.contains(query, ignoreCase = true))
+    }
     val switchSummary = when {
         monitoring && usageAccess -> stringResource(R.string.dolby_app_profiles_switch_on)
         usageAccess -> stringResource(R.string.dolby_app_profiles_switch_off)
@@ -204,6 +210,11 @@ internal fun AppProfileSheet(context: Context, onDismiss: () -> Unit) {
                             )
                         }
                     }
+                    FilterChip(
+                        selected = assignedOnly,
+                        onClick = { assignedOnly = !assignedOnly },
+                        label = { Text(stringResource(R.string.dolby_assigned_apps_only)) },
+                    )
                     OutlinedTextField(
                         value = query,
                         onValueChange = { query = it },
