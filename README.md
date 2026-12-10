@@ -38,7 +38,7 @@ Choose a listening profile, fine-tune the equalizer, customize per-profile sound
 
 1. Open **Dolby** and turn Dolby Atmos on.
 2. Choose a profile from **Home**. *Dynamic* is the recommended starting point.
-3. Open **Equalizer** to pick a preset or create your own. Turn on **Pro mode** for 20-band control.
+3. Open **Equalizer** to pick a preset or create your own. Turn on **Pro mode** for 20-band control. Hold a point on the graph, drag vertically, then release to apply its gain.
 4. Open **Advanced** and select any profile to tune its effects. *(Editing a profile here does not switch the profile currently playing).*
 5. For app-specific sound, open **App profiles**, assign a profile to an app, use **Assigned apps only** to review existing assignments, and enable **Automatic switching** (grant *Usage Access* if Android asks for it).
 6. Add the **Dolby** tile from the Quick Settings editor for quick access.
