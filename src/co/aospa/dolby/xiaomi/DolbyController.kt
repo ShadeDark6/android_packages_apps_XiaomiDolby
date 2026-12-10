@@ -8,6 +8,7 @@ package co.aospa.dolby.xiaomi
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.media.AudioDeviceAttributes
 import android.media.AudioDeviceCallback
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
@@ -66,9 +67,9 @@ internal class DolbyController private constructor(
     internal val deviceProfiles = DeviceProfiles(context, profileIds)
     private val _homeProfile = MutableStateFlow(readSavedHomeProfile())
     val homeProfile = _homeProfile.asStateFlow()
-    private val routeListener = AudioManager.OnDevicesForAttributesChangedListener { _, _ ->
+    private val routeListener = AudioManager.OnDevicesForAttributesChangedListener { _, routes ->
         synchronized(settingsLock) {
-            if (registerCallbacks) restoreCurrentProfileSafely()
+            if (registerCallbacks) restoreCurrentProfileSafely(routes)
         }
     }
 
@@ -117,20 +118,24 @@ internal class DolbyController private constructor(
                 }
                 audioManager.unregisterAudioPlaybackCallback(playbackCallback)
                 audioManager.unregisterAudioDeviceCallback(audioDeviceCallback)
+                deviceProfiles.clearCurrent()
             }
             field = value
         }
 
-    private fun refreshMediaOutput() {
+    private fun refreshMediaOutput(routes: List<AudioDeviceAttributes>? = null) {
         if (!routeListenerRegistered) {
+            // Mark it before registration because the framework may deliver the
+            // initial route synchronously from addOnDevicesForAttributesChangedListener.
+            routeListenerRegistered = true
             try {
                 deviceProfiles.listen(routeListener)
-                routeListenerRegistered = true
             } catch (exception: RuntimeException) {
+                routeListenerRegistered = false
                 Log.w(TAG, "Media route listener unavailable", exception)
             }
         }
-        deviceProfiles.refresh()
+        deviceProfiles.refresh(routes)
     }
 
     private var recoveryRetryDelay = RECOVERY_RETRY_MS
@@ -371,11 +376,11 @@ internal class DolbyController private constructor(
         }
     }
 
-    private fun restoreCurrentProfileSafely() {
+    private fun restoreCurrentProfileSafely(routes: List<AudioDeviceAttributes>? = null) {
         try {
             synchronized(settingsLock) {
                 registerCallbacks = _enabled.value
-                if (_enabled.value) refreshMediaOutput()
+                if (_enabled.value) refreshMediaOutput(routes)
                 setCurrentProfile()
                 clearRecoveryRetry()
             }
