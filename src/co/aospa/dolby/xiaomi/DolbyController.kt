@@ -63,6 +63,15 @@ internal class DolbyController private constructor(
     internal val effectGeneration = _effectGeneration.asStateFlow()
     private var appProfileOverride: Int? = null
 
+    internal val deviceProfiles = DeviceProfiles(context, profileIds)
+    private val _homeProfile = MutableStateFlow(readSavedHomeProfile())
+    val homeProfile = _homeProfile.asStateFlow()
+    private val routeListener = AudioManager.OnDevicesForAttributesChangedListener { _, _ ->
+        synchronized(settingsLock) {
+            if (registerCallbacks) restoreCurrentProfileSafely()
+        }
+    }
+
     // Restore current profile on every media session
     private val playbackCallback = object : AudioPlaybackCallback() {
         override fun onPlaybackConfigChanged(configs: List<AudioPlaybackConfiguration>) {
@@ -88,7 +97,8 @@ internal class DolbyController private constructor(
         }
     }
 
-    private var registerCallbacks = false
+    private var routeListenerRegistered = false
+    private var registerCallbacks: Boolean = false
         set(value) {
             if (field == value) return
             dlog(TAG, "setRegisterCallbacks($value)")
@@ -101,11 +111,27 @@ internal class DolbyController private constructor(
                     throw exception
                 }
             } else {
+                if (routeListenerRegistered) {
+                    deviceProfiles.stop(routeListener)
+                    routeListenerRegistered = false
+                }
                 audioManager.unregisterAudioPlaybackCallback(playbackCallback)
                 audioManager.unregisterAudioDeviceCallback(audioDeviceCallback)
             }
             field = value
         }
+
+    private fun refreshMediaOutput() {
+        if (!routeListenerRegistered) {
+            try {
+                deviceProfiles.listen(routeListener)
+                routeListenerRegistered = true
+            } catch (exception: RuntimeException) {
+                Log.w(TAG, "Media route listener unavailable", exception)
+            }
+        }
+        deviceProfiles.refresh()
+    }
 
     private var recoveryRetryDelay = RECOVERY_RETRY_MS
     private var recoveryRetryScheduled = false
@@ -138,8 +164,10 @@ internal class DolbyController private constructor(
         set(value) {
             synchronized(settingsLock) {
                 dlog(TAG, "setProfile: $value")
-                appProfileOverride = null
-                applyProfile(value)
+                require(value in profileIds)
+                applyProfile(appProfileOverride ?: deviceProfiles.selectedProfile ?: value)
+                defaultPrefs.edit().putString(DolbyConstants.PREF_PROFILE, value.toString()).apply()
+                _homeProfile.value = value
             }
         }
 
@@ -176,7 +204,7 @@ internal class DolbyController private constructor(
             (it as? String)?.toIntOrNull()?.takeIf(profileIds::contains)
         } ?: 0
 
-    private fun desiredProfile(): Int = appProfileOverride ?: readSavedHomeProfile()
+    private fun desiredProfile(): Int = appProfileOverride ?: deviceProfiles.selectedProfile ?: readSavedHomeProfile()
 
     private fun <T : Any> restoreOverride(
         effect: DolbyAudioEffect,
@@ -346,8 +374,9 @@ internal class DolbyController private constructor(
     private fun restoreCurrentProfileSafely() {
         try {
             synchronized(settingsLock) {
-                setCurrentProfile()
                 registerCallbacks = _enabled.value
+                if (_enabled.value) refreshMediaOutput()
+                setCurrentProfile()
                 clearRecoveryRetry()
             }
         } catch (exception: RuntimeException) {
@@ -385,7 +414,10 @@ internal class DolbyController private constructor(
             // its preference or prevent callers from updating the monitor lifecycle.
             try {
                 registerCallbacks = value
-                if (value) setCurrentProfile()
+                if (value) {
+                    refreshMediaOutput()
+                    setCurrentProfile()
+                }
             } catch (exception: RuntimeException) {
                 Log.w(TAG, "Power applied; profile restoration will retry", exception)
                 scheduleProfileRestore()
@@ -397,6 +429,13 @@ internal class DolbyController private constructor(
         synchronized(settingsLock) {
             dlog(TAG, "setCurrentProfile")
             applyProfile(desiredProfile())
+        }
+    }
+
+    internal fun assignOutputProfile(output: DolbyOutput, profile: Int?) {
+        synchronized(settingsLock) {
+            deviceProfiles.assign(output, profile)
+            if (_enabled.value) restoreCurrentProfileSafely()
         }
     }
 
@@ -449,9 +488,6 @@ internal class DolbyController private constructor(
             profileIds.forEach { resetProfileSpecificSettings(it) }
             // Set default dynamic profile
             profile = 0
-            PreferenceManager.getDefaultSharedPreferences(context).edit()
-                .putString(DolbyConstants.PREF_PROFILE, "0")
-                .apply()
         }
     }
 

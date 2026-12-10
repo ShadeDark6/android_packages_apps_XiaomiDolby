@@ -29,6 +29,7 @@ Choose a listening profile, fine-tune the equalizer, customize per-profile sound
 - **Tone tools & A/B comparison** — Add kick punch, lift vocals, soften highs, or lower the highest EQ gain to 0 dB. Capture a reference curve before editing and use **Swap A/B** to hear both curves in the current EQ session. Select a band to see its gain difference from the dashed reference. Use **Match to reference** to restore only the selected frequency. Each profile keeps its comparison while the editor is open, including across rotation. **Clear reference** finishes the comparison and keeps the current sound.
 - **Presets & Sharing** — Pick from 9 built-in genre presets (*Flat, Pop, Rock, Hip-Hop, Electronic, Classical, Jazz, Blues, Metal*), or save, rename, import, and export your own custom curves.
 - **Per-Profile Advanced Tuning** — Configure *Intelligent EQ* (*Off, Balanced, Warm, Detailed*), *Surround Virtualizer*, *Stereo Widening*, *Dialogue Enhancer*, and *Volume Leveler* separately for each profile.
+- **Device profiles** — In **Home → Device profiles**, assign a profile to the current media output. Saved outputs can be edited while disconnected. An assigned app takes priority, followed by the output and then Home. Analog headsets share their jack, and USB assignments depend on the audio port reported by Android.
 - **Per-App Profiles** — Assign specific sound profiles to individual apps and let them switch automatically as you move between apps.
 - **Quick Settings Tile** — Toggle Dolby Atmos on or off directly from your status bar.
 
